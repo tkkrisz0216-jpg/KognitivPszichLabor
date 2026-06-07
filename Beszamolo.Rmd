@@ -1,0 +1,285 @@
+---
+title: "Beszámoló"
+author: "Hoducz, Krisztina"
+date: "2026-06-06"
+output: pdf_document
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(tidyverse)
+library(janitor)
+library(pscl)
+library(pROC)
+
+adat <- read.delim("data_wide.tsv", sep="\t")
+
+adat2 <- adat %>%
+  filter(!is.na(authoritarian),
+         !is.na(complexity))
+```
+
+
+# Alapkérdés
+
+Arra voltam kíváncsi, hogy a kulturális komplexitás összefügg-e az autoriter vezetők társadalmi támogatottságával.
+
+A kérdést az Ethnographic Atlas (EA) adatbázisban vizsgáltam meg (EA033, EA066 és EA072 változók). Az afrikai, circum-mediterrán, kelet-eurázsiai, insular pacific, észak-amerikai és dél-amerikai közösségeket elemeztem.
+
+# Vizsgált változók
+
+| Változó | Jelentés |
+|----------|----------|
+| EA033 | Politikai hierarchia |
+| EA066 | Társadalmi rétegződés |
+| EA072 | Vezetői pozíció megszerzésének módja |
+
+# I. Független változó (X): Kulturális komplexitás
+
+A kulturális komplexitás operacionalizálására egy összetett indexet hoztunk létre.
+
+## EA033 – Politikai hierarchia
+
+| Kód | Jelentés |
+|------|----------|
+| 1 | Nincs politikai autoritás a helyi közösségen túl |
+| 2 | Egyszintű hierarchia |
+| 3 | Kétszintű hierarchia |
+| 4 | Háromszintű hierarchia |
+| 5 | Négyszintű hierarchia |
+
+## EA066 – Társadalmi rétegződés
+
+| Kód | Jelentés |
+|------|----------|
+| 1 | Nincs jelentős társadalmi rétegződés |
+| 2 | Enyhe rétegződés |
+| 3 | Két örökletes társadalmi osztály |
+| 4 | Kettőnél több örökletes osztály |
+| 5 | Komplex osztály- vagy kasztrendszer |
+
+A két változót z-transzformáltuk, majd összevontuk egy kulturális komplexitás indexbe. A magasabb értékek nagyobb politikai szervezettséget és erősebb társadalmi rétegződést jeleznek.
+
+# II. Függő változó (Y): Autoriter vezetés
+
+## EA072 – Political succession
+
+Kategóriák:
+
+1. Patrilineáris öröklés
+2. Matrilineáris öröklés
+3. Kinevezés magasabb hatalom által
+4. Szenioritás
+5. Vagyon, befolyás vagy státusz alapján
+6. Formális választás
+7. Informális konszenzus
+8. Egyéb / vegyes
+9. Nincs ilyen vezetői pozíció
+
+## Autoriter vezetés index
+
+**0 = nem autoriter**
+
+- Formális választás
+- Informális konszenzus
+
+**1 = autoriter**
+
+- Patrilineáris öröklés
+- Matrilineáris öröklés
+- Kinevezés magasabb hatalom által
+- Szenioritás
+- Vagyon, befolyás vagy státusz alapján
+
+# Elemzés
+
+Első lépésként leíró statisztikákat készítettünk a változók eloszlásának áttekintésére.
+
+# Adatok áttekintése
+
+```{r}
+glimpse(adat2)
+summary(adat2)
+```
+
+# Gyakorisági ábrák
+
+## EA033 – Politikai hierarchia
+
+```{r}
+ggplot(adat2, aes(factor(EA033))) +
+  geom_bar() +
+  labs(x="EA033", y="Gyakoriság",
+       title="Politikai hierarchia")
+```
+
+## EA066 – Társadalmi rétegződés
+
+```{r}
+ggplot(adat2, aes(factor(EA066))) +
+  geom_bar() +
+  labs(x="EA066", y="Gyakoriság",
+       title="Társadalmi rétegződés")
+```
+
+## EA072 – Vezetőválasztás módja
+
+```{r}
+ggplot(adat2, aes(factor(EA072))) +
+  geom_bar() +
+  labs(x="EA072", y="Gyakoriság",
+       title="Politikai utódlás")
+```
+
+## Autoriter vezetés
+
+```{r}
+ggplot(adat2, aes(factor(authoritarian))) +
+  geom_bar() +
+  labs(x="Autoriter vezetés (0=nem, 1=igen)",
+       y="Gyakoriság")
+```
+
+
+## Khi-négyzet próba
+
+# Kulturális komplexitás kategorizálása
+
+```{r}
+adat2 <- adat2 %>%
+  mutate(complexity_cat =
+           cut(complexity,
+               breaks = quantile(complexity,
+                                 probs = c(0, .33, .66, 1),
+                                 na.rm = TRUE),
+               include.lowest = TRUE,
+               labels = c("Alacsony",
+                          "Közepes",
+                          "Magas")))
+
+table(adat2$complexity_cat)
+```
+
+# Khi-négyzet próba
+
+```{r}
+tab <- table(adat2$complexity_cat,
+             adat2$authoritarian)
+
+tab
+chisq.test(tab)
+```
+
+## Kereszttábla ábra
+
+```{r}
+ggplot(adat2,
+       aes(complexity_cat,
+           fill = factor(authoritarian))) +
+  geom_bar(position = "fill") +
+  labs(x = "Kulturális komplexitás",
+       y = "Arány",
+       fill = "Autoriter")
+```
+
+
+### Hipotézisek
+
+**H0:** A kulturális komplexitás nincs kapcsolatban az autoriter vezetőválasztással.
+
+**H1:** A kulturális komplexitás és az autoriter vezetőválasztás között kapcsolat áll fenn.
+
+A kereszttábla segítségével vizsgáltuk az autoriter és nem autoriter vezetőválasztási formák gyakoriságát a különböző kulturális komplexitási kategóriákban.
+
+# Eredmények
+
+A khi-négyzet próba szignifikáns kapcsolatot mutatott:
+
+- χ²(2, N = 733) = 12.30
+- p = 0.002
+- Cramér V = 0.13
+
+A közepes kulturális komplexitású társadalmakban az autoriter vezetőválasztás a vártnál gyakoribb volt, míg a magas komplexitású társadalmakban a nem autoriter formák felülreprezentáltak voltak.
+
+## Binomiális logisztikus regresszió
+
+# Binomiális logisztikus regresszió
+
+```{r}
+mod <- glm(authoritarian ~ complexity,
+           data = adat2,
+           family = binomial)
+
+summary(mod)
+
+exp(cbind(OR = coef(mod),
+          confint(mod)))
+```
+
+## McFadden R²
+
+```{r}
+pscl::pR2(mod)
+```
+
+## Predikciós görbe
+
+```{r}
+newdat <- data.frame(
+  complexity = seq(min(adat2$complexity),
+                   max(adat2$complexity),
+                   length.out = 100))
+
+newdat$pred <- predict(mod,
+                       newdata = newdat,
+                       type = "response")
+
+ggplot(newdat,
+       aes(complexity, pred)) +
+  geom_line() +
+  labs(x="Kulturális komplexitás",
+       y="Autoriter vezetés valószínűsége")
+```
+
+# ROC-görbe
+
+```{r}
+roc_obj <- roc(adat2$authoritarian,
+               fitted(mod))
+
+auc(roc_obj)
+
+plot(roc_obj)
+abline(a = 0, b = 1, lty = 2)
+```
+
+
+### Hipotézisek
+
+**H0:** A kulturális komplexitás nem befolyásolja az autoriter vezetőválasztás valószínűségét.
+
+**H1:** A kulturális komplexitás hatással van az autoriter vezetőválasztás valószínűségére.
+
+### Eredmények
+
+- B = -0.148
+- SE = 0.090
+- p = 0.101
+- OR = 0.863
+- 95% CI [0.723, 1.03]
+- McFadden R² = 0.003
+
+A kapcsolat negatív irányú, de nem szignifikáns.
+
+## ROC-görbe
+
+A ROC-görbe közel diagonális lefutású volt (AUC ≈ 0.5), ami arra utal, hogy a modell diszkriminációs képessége alacsony, és nem teljesít jobban a véletlenszerű besorolásnál.
+
+# Konklúzió
+
+Az eredmények alapján a kulturális komplexitás és az autoriter vezetőválasztás között kimutatható bizonyos kapcsolat, azonban a kulturális komplexitás önmagában nem tekinthető erős prediktornak. A jelenség magyarázatához további társadalmi, politikai és kulturális változók bevonása szükséges.
+
+# Előregisztráció
+
+<https://aspredicted.org/u79x86.pdf>
